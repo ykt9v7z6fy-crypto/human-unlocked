@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+:root {
+  --cream: #f3eee6;
+  --cream-deep: #e6dfd2;
+  --paper: #faf7f2;
+  --ink: #141210;
+  --ink-soft: #3a342e;
+  --muted: #5c564e;
+  --beige: #c4b49a;
+  --beige-deep: #8f7f68;
+  --line: rgb(20 18 16 / 0.12);
+}
+
+@theme inline {
+  --color-cream: var(--cream);
+  --color-cream-deep: var(--cream-deep);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-beige: var(--beige);
+  --color-beige-deep: var(--beige-deep);
+  --color-line: var(--line);
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-cormorant), "Times New Roman", serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: light;
+}
+
+body {
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #c4b49a;
+  color: #141210;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.surface-ink :focus-visible {
+  outline-color: #f3eee6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
