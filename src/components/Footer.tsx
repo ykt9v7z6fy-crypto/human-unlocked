@@ -72,8 +72,32 @@ export function Footer() {
       </div>
       <div className="border-t border-line">
         <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-3 px-5 py-6 text-xs uppercase tracking-[0.16em] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-14">
-          <p>© {copyrightYear} Human Unlocked</p>
-          <p>Mind · Wealth · Potential</p>
+         
+<p>© {copyrightYear} Human Unlocked</p>
+
+<div className="flex flex-wrap gap-5">
+  <Link
+    href="/privacy"
+    className="transition-colors hover:text-ink"
+  >
+    Privacy Policy
+  </Link>
+  <Link
+    href="/terms"
+    className="transition-colors hover:text-ink"
+  >
+    Terms of Service
+  </Link>
+  <Link
+  href="/contact"
+  className="transition-colors hover:text-ink"
+>
+  Contact
+</Link>
+</div>
+
+<p>Mind · Wealth · Potential</p>
+
         </div>
       </div>
     </footer>

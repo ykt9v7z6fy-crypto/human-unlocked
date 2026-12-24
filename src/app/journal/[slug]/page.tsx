@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Container, Eyebrow, TextLink } from "@/components/ui";
 import { essays, getEssay, readingMinutes } from "@/lib/content";
+import { ReflectionRoom } from "@/components/ReflectionRoom";
+import { PracticeRoom } from "@/components/PracticeRoom";
 
 export const instant = false;
 
@@ -65,7 +67,8 @@ export default async function EssayPage({
             </p>
           ))}
         </div>
-
+        <ReflectionRoom slug={essay.slug} title={essay.title} />
+                <PracticeRoom slug={essay.slug} />
         <div className="mt-16 grid max-w-3xl gap-8 border-t border-line pt-10 sm:grid-cols-3">
           <div>
             <Eyebrow>The room</Eyebrow>
