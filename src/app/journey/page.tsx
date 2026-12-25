@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Container, Eyebrow } from "@/components/ui";
 import JourneyProgram from "@/components/JourneyProgram";
 import JourneyAccess from "@/components/JourneyAccess";
+import CheckoutButton from "@/components/CheckoutButton";
 
 export const metadata: Metadata = {
   title: "The Human Unlocked Journey",
@@ -283,7 +284,7 @@ export default function JourneyPage() {
           <li>Save your answers and track your progress</li>
           <li>Permanent access to the purchased Journey</li>
         </ul>
-
+<CheckoutButton productKey="human_unlocked_journey" />
         <p className="mt-10 text-xs uppercase tracking-[0.15em] text-muted">
           One payment · No subscription
         </p>
@@ -319,7 +320,10 @@ export default function JourneyPage() {
           <li>Practical exercises and progress tracking</li>
           <li>New Premium programs as they become available</li>
         </ul>
-
+<CheckoutButton
+  productKey="human_unlocked_premium"
+  dark
+/>
         <p className="mt-10 text-xs uppercase tracking-[0.15em] text-beige">
           Monthly billing · Cancel anytime
         </p>
