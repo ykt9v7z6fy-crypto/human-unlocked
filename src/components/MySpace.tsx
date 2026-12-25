@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { ManageSubscriptionButton } from "@/components/ManageSubscriptionButton";
 import { DailyCheckIn } from "@/components/DailyCheckIn";
 import { WeeklyReview } from "@/components/WeeklyReview";
 import { PersonalInsights } from "@/components/PersonalInsights";
@@ -514,6 +515,12 @@ async function deleteAccount() {
     <div className="mt-8">
     <LogoutButton />
   </div>
+  <div className="mt-6">
+  <p className="text-sm text-ink-soft">
+    Manage your Premium membership and billing details.
+  </p>
+  <ManageSubscriptionButton />
+</div>
 <div className="mt-12 grid grid-cols-2 gap-8 border-y border-line py-8">
   <div>
     <p className="text-[10px] uppercase tracking-[0.2em] text-muted">
