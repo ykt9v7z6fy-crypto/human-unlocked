@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { loadUserData, saveUserData } from "@/lib/userData";
 import { supabase } from "@/lib/supabase";
+import CheckoutButton from "@/components/CheckoutButton";
 import type { PremiumLesson } from "@/lib/premiumContent";
 type PremiumProgress = {
   completedDays: number[];
@@ -207,6 +208,14 @@ if (premiumLessons.length === 0) {
       <p className="mt-4 text-ink-soft">
         {message || "An active Premium subscription is required to access these lessons."}
       </p>
+      <CheckoutButton productKey="human_unlocked_premium" />
+
+<p className="mt-5 text-sm text-ink-soft">
+  Already have an account?{" "}
+  <a href="/login" className="underline">
+    Sign in
+  </a>
+</p>
       <a
         href="/"
         className="mt-8 inline-block border border-line px-6 py-3 text-xs uppercase tracking-wider"
