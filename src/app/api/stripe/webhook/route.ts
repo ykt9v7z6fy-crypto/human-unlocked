@@ -10,7 +10,6 @@ export async function POST(request: Request) {
 
     if (!stripeSecretKey || !webhookSecret) {
       console.error("Stripe environment variables are missing.");
-
       return NextResponse.json(
         { error: "Payment service is not configured." },
         { status: 500 }
@@ -28,7 +27,6 @@ export async function POST(request: Request) {
     }
 
     const body = await request.text();
-
     let event: Stripe.Event;
 
     try {
@@ -39,19 +37,15 @@ export async function POST(request: Request) {
       );
     } catch (error) {
       console.error("Invalid Stripe webhook signature:", error);
-
       return NextResponse.json(
         { error: "Invalid webhook signature." },
         { status: 400 }
       );
     }
 
+    // One-time Journey purchase
     if (event.type === "checkout.session.completed") {
       const session = event.data.object as Stripe.Checkout.Session;
-
-      if (session.payment_status !== "paid") {
-        return NextResponse.json({ received: true });
-      }
 
       const userId = session.metadata?.user_id;
       const productKey = session.metadata?.product_key;
@@ -60,7 +54,10 @@ export async function POST(request: Request) {
         throw new Error("Missing checkout metadata.");
       }
 
-      if (productKey === "human_unlocked_journey") {
+      if (
+        productKey === "human_unlocked_journey" &&
+        session.payment_status === "paid"
+      ) {
         const { error } = await supabaseAdmin
           .from("purchases")
           .upsert(
@@ -81,6 +78,34 @@ export async function POST(request: Request) {
 
         if (error) throw error;
       }
+
+      // Premium subscription
+      if (
+        productKey === "human_unlocked_premium" &&
+        typeof session.subscription === "string"
+      ) {
+        const subscription = await stripe.subscriptions.retrieve(
+          session.subscription
+        );
+
+        await saveSubscription(subscription, userId);
+      }
+    }
+
+    // Subscription changed or cancelled
+    if (
+      event.type === "customer.subscription.updated" ||
+      event.type === "customer.subscription.deleted"
+    ) {
+      const subscription = event.data.object as Stripe.Subscription;
+
+      const userId = subscription.metadata?.user_id;
+
+      if (!userId) {
+        throw new Error("Missing user ID in subscription metadata.");
+      }
+
+      await saveSubscription(subscription, userId);
     }
 
     return NextResponse.json({ received: true });
@@ -92,4 +117,35 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
+}
+
+async function saveSubscription(
+  subscription: Stripe.Subscription,
+  userId: string
+) {
+  const priceId =
+    subscription.items.data[0]?.price.id ?? null;
+
+  const { error } = await supabaseAdmin
+    .from("subscriptions")
+    .upsert(
+      {
+        user_id: userId,
+        stripe_customer_id:
+          typeof subscription.customer === "string"
+            ? subscription.customer
+            : subscription.customer.id,
+        stripe_subscription_id: subscription.id,
+        stripe_price_id: priceId,
+        status: subscription.status,
+        current_period_end: new Date(
+  (subscription.items.data[0]?.current_period_end ?? 0) * 1000
+).toISOString(),
+        cancel_at_period_end: subscription.cancel_at_period_end,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "stripe_subscription_id" }
+    );
+
+  if (error) throw error;
 }
