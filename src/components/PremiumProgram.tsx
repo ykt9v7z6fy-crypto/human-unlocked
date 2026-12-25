@@ -45,7 +45,12 @@ useEffect(() => {
         },
       });
 
-      if (!response.ok) {
+     if (!response.ok) {
+  if (response.status === 403) {
+    setMessage("An active Premium subscription is required.");
+    return;
+  }
+
   const errorDetails = await response.text();
 
   console.error("Premium API error:", {
@@ -53,16 +58,10 @@ useEffect(() => {
     details: errorDetails,
   });
 
-  if (response.status === 403) {
-    setMessage("An active Premium subscription is required.");
-    return;
-  }
-
   throw new Error(
     `Could not load Premium lessons. Status: ${response.status}`
   );
 }
-
      const data = await response.json();
 setPremiumLessons(data.lessons);
 } catch (error) {
@@ -76,25 +75,36 @@ setPremiumLessons(data.lessons);
   loadPremiumLessons();
 }, []);
 useEffect(() => {
-  async function loadProgress() {
-    try {
-      const saved = await loadUserData("human-unlocked-premium-progress");
+async function loadProgress() {
+  try {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
 
-      if (saved && typeof saved === "object") {
-        const data = saved as PremiumProgress;
-        setProgressData({
-          completedDays: Array.isArray(data.completedDays)
-            ? data.completedDays
-            : [],
-          responses: data.responses ?? {},
-        });
-      }
-    } catch (error) {
-      console.error("Could not load Premium progress:", error);
-    } finally {
-      setLoading(false);
+    if (!session) {
+      return;
     }
+
+    const saved = await loadUserData(
+      "human-unlocked-premium-progress"
+    );
+
+    if (saved && typeof saved === "object") {
+      const data = saved as PremiumProgress;
+
+      setProgressData({
+        completedDays: Array.isArray(data.completedDays)
+          ? data.completedDays
+          : [],
+        responses: data.responses ?? {},
+      });
+    }
+  } catch (error) {
+    console.error("Could not load Premium progress:", error);
+  } finally {
+    setLoading(false);
   }
+}
 
   loadProgress();
 }, []);
