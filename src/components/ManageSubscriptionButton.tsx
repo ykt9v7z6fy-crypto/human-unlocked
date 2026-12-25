@@ -1,12 +1,43 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 export function ManageSubscriptionButton() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [hasCustomer, setHasCustomer] = useState(false);
+  const [checking, setChecking] = useState(true);
+
+  useEffect(() => {
+    async function checkSubscription() {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (!session) return;
+
+        const { data, error } = await supabase
+          .from("subscriptions")
+          .select("stripe_customer_id")
+          .not("stripe_customer_id", "is", null)
+          .limit(1)
+          .maybeSingle();
+
+        if (error) throw error;
+
+        setHasCustomer(Boolean(data?.stripe_customer_id));
+      } catch (error) {
+        console.error("Could not check subscription:", error);
+      } finally {
+        setChecking(false);
+      }
+    }
+
+    checkSubscription();
+  }, []);
 
   async function openPortal() {
     setLoading(true);
@@ -47,6 +78,8 @@ export function ManageSubscriptionButton() {
       setLoading(false);
     }
   }
+
+  if (checking || !hasCustomer) return null;
 
   return (
     <div className="mt-6">
