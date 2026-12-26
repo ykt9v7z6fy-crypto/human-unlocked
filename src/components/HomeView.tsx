@@ -137,6 +137,49 @@ export function HomeView() {
         ))}
       </div>
 
+      <section className="border-t border-line bg-[#eae5dc]">
+        <Container className="grid items-center gap-12 py-24 md:grid-cols-12 md:py-32">
+          <div className="md:col-span-7">
+            <Eyebrow>The Premium Experience</Eyebrow>
+            <h2 className="mt-6 max-w-2xl font-serif text-5xl leading-[0.95] tracking-[-0.035em] sm:text-6xl lg:text-7xl">
+              Become the person you choose to be.
+            </h2>
+            <p className="mt-8 max-w-xl text-base leading-relaxed text-ink-soft md:text-lg">
+              A 28-day journey into your psychology, mindset, direction
+              and relationship with wealth. Understand the patterns
+              shaping your life and learn how to create meaningful change.
+            </p>
+            <div className="mt-10">
+              <ButtonLink href="/premium">
+                Explore Premium
+              </ButtonLink>
+            </div>
+          </div>
+
+          <div className="md:col-span-4 md:col-start-9">
+            <div className="flex aspect-[4/5] flex-col justify-between bg-[#211e1a] p-8 text-cream sm:p-10">
+              <div className="flex justify-between text-[10px] uppercase tracking-[0.25em] text-beige">
+                <span>Human Unlocked</span>
+                <span>01 — 28</span>
+              </div>
+
+              <div>
+                <p className="text-[11px] uppercase tracking-[0.25em] text-beige">
+                  A guided transformation
+                </p>
+                <p className="mt-5 font-serif text-5xl leading-[0.95]">
+                  Your next chapter starts within.
+                </p>
+              </div>
+
+              <div className="border-t border-cream/25 pt-5 text-xs uppercase tracking-[0.18em] text-cream/70">
+                Mind · Mindset · Direction · Wealth
+              </div>
+            </div>
+          </div>
+        </Container>
+      </section>
+
       <section className="surface-ink border-t border-ink bg-ink text-cream">
         <Container className="grid items-center gap-14 py-20 md:py-28 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-6">
