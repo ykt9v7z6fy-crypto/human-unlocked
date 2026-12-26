@@ -100,6 +100,16 @@ export async function POST(request: Request) {
 
     const stripe = new Stripe(stripeSecretKey);
 
+    const successPath =
+      productKey === "human_unlocked_premium"
+        ? "/premium/program"
+        : "/journey";
+
+    const cancelPath =
+      productKey === "human_unlocked_premium"
+        ? "/premium/checkout?payment=cancelled"
+        : "/journey?payment=cancelled#pricing";
+
     const session = await stripe.checkout.sessions.create({
       mode: product.mode,
       line_items: [
@@ -124,8 +134,8 @@ export async function POST(request: Request) {
             },
           }
         : {}),
-      success_url: `${siteUrl}/journey?payment=success`,
-      cancel_url: `${siteUrl}/journey?payment=cancelled#pricing`,
+      success_url: `${siteUrl}${successPath}?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${siteUrl}${cancelPath}`,
     });
 
     return NextResponse.json({

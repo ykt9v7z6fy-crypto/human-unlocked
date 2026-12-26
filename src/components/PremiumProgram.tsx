@@ -2,10 +2,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { loadUserData, saveUserData } from "@/lib/userData";
 import { supabase } from "@/lib/supabase";
-import CheckoutButton from "@/components/CheckoutButton";
 import type { PremiumLesson } from "@/lib/premiumContent";
+
 type PremiumProgress = {
   completedDays: number[];
   responses: Record<number, Record<number, string>>;
@@ -15,6 +17,7 @@ const emptyProgress: PremiumProgress = {
   completedDays: [],
   responses: {},
 };
+
 const weeks = [
   { number: 1, title: "The Psychology of You" },
   { number: 2, title: "The Power of Mindset" },
@@ -23,210 +26,247 @@ const weeks = [
 ];
 
 export default function PremiumProgram() {
-const [selectedDay, setSelectedDay] = useState(1);
-const [premiumLessons, setPremiumLessons] = useState<PremiumLesson[]>([]);
-const [progressData, setProgressData] = useState<PremiumProgress>(emptyProgress);
-const [lessonsLoading, setLessonsLoading] = useState(true);
-const [loading, setLoading] = useState(true);
-const [saving, setSaving] = useState(false);
-const [message, setMessage] = useState("");
-useEffect(() => {
-  async function loadPremiumLessons() {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
+  const router = useRouter();
 
-      if (!session) {
-        setMessage("Please sign in to access Premium.");
-        return;
+  const [selectedDay, setSelectedDay] = useState(1);
+  const [premiumLessons, setPremiumLessons] = useState<PremiumLesson[]>([]);
+  const [progressData, setProgressData] =
+    useState<PremiumProgress>(emptyProgress);
+
+  const [lessonsLoading, setLessonsLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [hasAccess, setHasAccess] = useState(false);
+
+  useEffect(() => {
+    async function loadPremiumLessons() {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (!session) {
+          router.replace("/login?next=%2Fpremium%2Fcheckout");
+          return;
+        }
+
+        let response: Response | null = null;
+
+        // Stripe webhook can take a moment to update the database.
+        // Retry access checks briefly after a successful payment.
+        for (let attempt = 0; attempt < 8; attempt++) {
+          response = await fetch("/api/premium", {
+            headers: {
+              Authorization: `Bearer ${session.access_token}`,
+            },
+            cache: "no-store",
+          });
+
+          if (response.ok || response.status !== 403) {
+            break;
+          }
+
+          if (attempt < 7) {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+          }
+        }
+
+        if (!response) {
+          throw new Error("Could not check Premium access.");
+        }
+
+        if (response.status === 403) {
+          setHasAccess(false);
+          setMessage(
+            "Your Premium payment may still be processing. Please try again shortly."
+          );
+          return;
+        }
+
+        if (!response.ok) {
+          const errorDetails = await response.text();
+
+          console.error("Premium API error:", {
+            status: response.status,
+            details: errorDetails,
+          });
+
+          throw new Error("Could not load Premium lessons.");
+        }
+
+        const data = await response.json();
+
+        setPremiumLessons(data.lessons);
+        setHasAccess(true);
+        setMessage("");
+      } catch (error) {
+        console.error("Could not load Premium lessons:", error);
+        setMessage("Could not load Premium lessons. Please try again.");
+      } finally {
+        setLessonsLoading(false);
       }
-
-      const response = await fetch("/api/premium", {
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-        },
-      });
-
-     if (!response.ok) {
-  if (response.status === 403) {
-    setMessage("An active Premium subscription is required.");
-    return;
-  }
-
-  const errorDetails = await response.text();
-
-  console.error("Premium API error:", {
-    status: response.status,
-    details: errorDetails,
-  });
-
-  throw new Error(
-    `Could not load Premium lessons. Status: ${response.status}`
-  );
-}
-     const data = await response.json();
-setPremiumLessons(data.lessons);
-} catch (error) {
-  console.error("Could not load Premium lessons:", error);
-  setMessage("Could not load Premium lessons. Please try again.");
-} finally {
-  setLessonsLoading(false);
-}
-  }
-
-  loadPremiumLessons();
-}, []);
-useEffect(() => {
-async function loadProgress() {
-  try {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-
-    if (!session) {
-      return;
     }
 
-    const saved = await loadUserData(
-      "human-unlocked-premium-progress"
-    );
+    loadPremiumLessons();
+  }, [router]);
 
-    if (saved && typeof saved === "object") {
-      const data = saved as PremiumProgress;
+  useEffect(() => {
+    async function loadProgress() {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
 
-      setProgressData({
-        completedDays: Array.isArray(data.completedDays)
-          ? data.completedDays
-          : [],
-        responses: data.responses ?? {},
-      });
+        if (!session) return;
+
+        const saved = await loadUserData(
+          "human-unlocked-premium-progress"
+        );
+
+        if (saved && typeof saved === "object") {
+          const data = saved as PremiumProgress;
+
+          setProgressData({
+            completedDays: Array.isArray(data.completedDays)
+              ? data.completedDays
+              : [],
+            responses: data.responses ?? {},
+          });
+        }
+      } catch (error) {
+        console.error("Could not load Premium progress:", error);
+      } finally {
+        setLoading(false);
+      }
     }
-  } catch (error) {
-    console.error("Could not load Premium progress:", error);
-  } finally {
-    setLoading(false);
-  }
-}
 
-  loadProgress();
-}, []);
+    loadProgress();
+  }, []);
 
-  const lesson: PremiumLesson | undefined = premiumLessons.find(
+  const completedDays = progressData.completedDays;
+  const responses = progressData.responses;
+
+  const completedCount = completedDays.length;
+
+  const progress =
+    premiumLessons.length > 0
+      ? Math.round((completedCount / premiumLessons.length) * 100)
+      : 0;
+
+  const lesson = premiumLessons.find(
     (item) => item.day === selectedDay
   );
 
-const completedDays = progressData.completedDays;
-const responses = progressData.responses;
+  async function toggleCompleted(day: number) {
+    const updatedData = {
+      ...progressData,
+      completedDays: progressData.completedDays.includes(day)
+        ? progressData.completedDays.filter((item) => item !== day)
+        : [...progressData.completedDays, day],
+    };
 
-const completedCount = completedDays.length;
-const progress = Math.round(
-  (completedCount / premiumLessons.length) * 100
-);
+    setProgressData(updatedData);
+    setSaving(true);
+    setMessage("");
 
-async function toggleCompleted(day: number) {
-  const updatedData = {
-    ...progressData,
-    completedDays: progressData.completedDays.includes(day)
-      ? progressData.completedDays.filter((item) => item !== day)
-      : [...progressData.completedDays, day],
-  };
+    try {
+      await saveUserData(
+        "human-unlocked-premium-progress",
+        updatedData
+      );
 
-  setProgressData(updatedData);
-  setSaving(true);
-  setMessage("");
-
-  try {
-    await saveUserData(
-      "human-unlocked-premium-progress",
-      updatedData
-    );
-
-    setMessage("Your progress has been saved.");
-  } catch (error) {
-    console.error("Could not save Premium progress:", error);
-    setMessage("Could not save your progress. Please try again.");
-  } finally {
-    setSaving(false);
+      setMessage("Your progress has been saved.");
+    } catch (error) {
+      console.error("Could not save Premium progress:", error);
+      setMessage("Could not save your progress. Please try again.");
+    } finally {
+      setSaving(false);
+    }
   }
-}
 
-function updateResponse(
-  day: number,
-  questionIndex: number,
-  value: string
-) {
-  setProgressData((current) => ({
-    ...current,
-    responses: {
-      ...current.responses,
-      [day]: {
-        ...current.responses[day],
-        [questionIndex]: value,
+  function updateResponse(
+    day: number,
+    questionIndex: number,
+    value: string
+  ) {
+    setProgressData((current) => ({
+      ...current,
+      responses: {
+        ...current.responses,
+        [day]: {
+          ...current.responses[day],
+          [questionIndex]: value,
+        },
       },
-    },
-  }));
-}
-async function saveProgress() {
-  setSaving(true);
-  setMessage("");
-
-  try {
-    await saveUserData(
-      "human-unlocked-premium-progress",
-      progressData
-    );
-
-    setMessage("Your progress has been saved.");
-  } catch (error) {
-    console.error("Could not save Premium progress:", error);
-    setMessage("Could not save your progress. Please try again.");
-  } finally {
-    setSaving(false);
+    }));
   }
-}
 
-  if (loading) {
-  return (
-    <div className="py-20 text-center text-ink-soft">
-      Loading your Premium journey...
-    </div>
-  );
-}
-if (lessonsLoading) {
-  return (
-    <div className="py-20 text-center text-ink-soft">
-      Loading Premium lessons...
-    </div>
-  );
-}
+  async function saveProgress() {
+    setSaving(true);
+    setMessage("");
 
-if (premiumLessons.length === 0) {
-  return (
-    <div className="mx-auto max-w-3xl px-6 py-20 text-center">
-      <h1 className="font-serif text-3xl">
-        Premium access required
-      </h1>
-      <p className="mt-4 text-ink-soft">
-        {message || "An active Premium subscription is required to access these lessons."}
-      </p>
-      <CheckoutButton productKey="human_unlocked_premium" />
+    try {
+      await saveUserData(
+        "human-unlocked-premium-progress",
+        progressData
+      );
 
-<p className="mt-5 text-sm text-ink-soft">
-  Already have an account?{" "}
-  <a href="/login" className="underline">
-    Sign in
-  </a>
-</p>
-      <a
-        href="/"
-        className="mt-8 inline-block border border-line px-6 py-3 text-xs uppercase tracking-wider"
-      >
-        Back to home
-      </a>
-    </div>
-  );
-}
+      setMessage("Your progress has been saved.");
+    } catch (error) {
+      console.error("Could not save Premium progress:", error);
+      setMessage("Could not save your progress. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
-if (!lesson) return null;
+  if (loading || lessonsLoading) {
+    return (
+      <div className="py-20 text-center text-ink-soft">
+        Loading your Premium journey...
+      </div>
+    );
+  }
+
+  if (!hasAccess || premiumLessons.length === 0) {
+    return (
+      <div className="mx-auto max-w-3xl px-6 py-20 text-center">
+        <h1 className="font-serif text-3xl">
+          Premium access required
+        </h1>
+
+        <p className="mt-4 text-ink-soft">
+          {message ||
+            "An active Premium subscription is required to access these lessons."}
+        </p>
+
+        <Link
+          href="/premium/checkout"
+          className="mt-8 inline-block border border-ink bg-ink px-8 py-4 text-xs uppercase tracking-widest text-white transition hover:opacity-80"
+        >
+          Continue to Premium →
+        </Link>
+
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="mt-5 block w-full text-sm underline text-ink-soft"
+        >
+          Check access again
+        </button>
+
+        <Link
+          href="/"
+          className="mt-8 inline-block text-sm underline text-ink-soft"
+        >
+          Back to home
+        </Link>
+      </div>
+    );
+  }
+
+  if (!lesson) return null;
 
   return (
     <section className="mx-auto max-w-5xl px-6 py-12">
@@ -251,6 +291,7 @@ if (!lesson) return null;
             <p className="text-xs uppercase tracking-wider text-ink-soft">
               YOUR PROGRESS
             </p>
+
             <p className="mt-2 text-2xl font-serif">
               {completedCount} / 28 days completed
             </p>
@@ -330,7 +371,8 @@ if (!lesson) return null;
 
       <article className="border border-line p-6 md:p-10">
         <p className="text-xs uppercase tracking-wider text-ink-soft">
-          WEEK 0{lesson.week} · DAY {String(lesson.day).padStart(2, "0")}
+          WEEK 0{lesson.week} · DAY{" "}
+          {String(lesson.day).padStart(2, "0")}
         </p>
 
         <h2 className="mt-5 font-serif text-3xl md:text-4xl">
@@ -373,12 +415,14 @@ if (!lesson) return null;
 
                   <textarea
                     id={`reflection-${lesson.day}-${index}`}
-                    value={
-  responses[lesson.day]?.[index] ?? ""
-}
-onChange={(event) =>
-  updateResponse(lesson.day, index, event.target.value)
-}
+                    value={responses[lesson.day]?.[index] ?? ""}
+                    onChange={(event) =>
+                      updateResponse(
+                        lesson.day,
+                        index,
+                        event.target.value
+                      )
+                    }
                     rows={3}
                     placeholder="Write your thoughts here..."
                     className="mt-3 w-full resize-y border border-line bg-transparent p-4 text-sm outline-none focus:border-ink"
@@ -392,22 +436,25 @@ onChange={(event) =>
             {lesson.takeaway}
           </LessonSection>
         </div>
-<button
-  onClick={saveProgress}
-  disabled={saving}
-  className="mt-10 w-full border border-ink px-6 py-4 text-xs uppercase tracking-widest transition-opacity hover:opacity-80 disabled:opacity-50"
->
-  {saving ? "Saving..." : "Save my answers"}
-</button>
 
-{message && (
-  <p className="mt-4 text-sm text-ink-soft">
-    {message}
-  </p>
-)}
+        <button
+          onClick={saveProgress}
+          disabled={saving}
+          className="mt-10 w-full border border-ink px-6 py-4 text-xs uppercase tracking-widest transition-opacity hover:opacity-80 disabled:opacity-50"
+        >
+          {saving ? "Saving..." : "Save my answers"}
+        </button>
+
+        {message && (
+          <p className="mt-4 text-sm text-ink-soft">
+            {message}
+          </p>
+        )}
+
         <button
           onClick={() => toggleCompleted(lesson.day)}
-          className="mt-10 w-full border border-ink bg-ink px-6 py-4 text-xs uppercase tracking-widest text-white transition-opacity hover:opacity-80"
+          disabled={saving}
+          className="mt-10 w-full border border-ink bg-ink px-6 py-4 text-xs uppercase tracking-widest text-white transition-opacity hover:opacity-80 disabled:opacity-50"
         >
           {completedDays.includes(lesson.day)
             ? "Mark as incomplete"

@@ -15,36 +15,53 @@ export function AuthForm() {
   const [loading, setLoading] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
+  function getReturnPath() {
+    const next = new URLSearchParams(window.location.search).get("next");
+
+    if (next === "/premium/checkout") {
+      return next;
+    }
+
+    return null;
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     if (mode === "signup" && !acceptedTerms) {
-  setMessage("Please accept the Terms of Service and Privacy Policy.");
-  return;
-}
+      setMessage("Please accept the Terms of Service and Privacy Policy.");
+      return;
+    }
+
     setMessage("");
     setLoading(true);
 
     try {
+      const returnPath = getReturnPath();
+
       if (mode === "signup") {
-       const { data, error } = await supabase.auth.signUp({
-  email,
-  password,
-  options: {
-    data: {
-      terms_accepted_at: new Date().toISOString(),
-      terms_version: "2026-12-23",
-    },
-  },
-});
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              terms_accepted_at: new Date().toISOString(),
+              terms_version: "2026-12-23",
+            },
+            emailRedirectTo: returnPath
+              ? `${window.location.origin}/login?next=${encodeURIComponent(returnPath)}`
+              : `${window.location.origin}/assessment`,
+          },
+        });
 
         if (error) throw error;
 
-       if (data.session) {
-  router.push("/assessment");
-  router.refresh();
-} else {
+        if (data.session) {
+          router.push(returnPath ?? "/assessment");
+          router.refresh();
+        } else {
           setMessage(
-            "Account created. Please check your email to confirm your account."
+            "Account created. Please check your email to confirm your account. After confirming, sign in to continue."
           );
         }
       } else {
@@ -55,28 +72,32 @@ export function AuthForm() {
 
         if (error) throw error;
 
-     const {
-  data: { user },
-} = await supabase.auth.getUser();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
 
-if (!user) {
-  throw new Error("Could not verify your account.");
-}
+        if (!user) {
+          throw new Error("Could not verify your account.");
+        }
 
-const { data: assessment } = await supabase
-  .from("user_data")
-  .select("id")
-  .eq("user_id", user.id)
-  .eq("data_key", "human-unlocked-assessment")
-  .maybeSingle();
+        if (returnPath) {
+          router.push(returnPath);
+        } else {
+          const { data: assessment } = await supabase
+            .from("user_data")
+            .select("id")
+            .eq("user_id", user.id)
+            .eq("data_key", "human-unlocked-assessment")
+            .maybeSingle();
 
-if (assessment) {
-  router.push("/space");
-} else {
-  router.push("/assessment");
-}
+          if (assessment) {
+            router.push("/space");
+          } else {
+            router.push("/assessment");
+          }
+        }
 
-router.refresh();
+        router.refresh();
       }
     } catch (error) {
       setMessage(
@@ -146,50 +167,56 @@ router.refresh();
             placeholder="At least 8 characters"
           />
         </div>
-{mode === "signup" && (
-  <label className="flex items-start gap-3 text-sm leading-relaxed text-ink-soft">
-    <input
-      type="checkbox"
-      checked={acceptedTerms}
-      onChange={(event) => setAcceptedTerms(event.target.checked)}
-      className="mt-1"
-    />
-    <span>
-      I agree to the{" "}
-      <a href="/terms" target="_blank" className="underline">
-        Terms of Service
-      </a>{" "}
-      and acknowledge the{" "}
-      <a href="/privacy" target="_blank" className="underline">
-        Privacy Policy
-      </a>.
-    </span>
-  </label>
-)}
-{mode === "login" && (
-  <button
-    type="button"
-    onClick={async () => {
-      if (!email) {
-        setMessage("Please enter your email address first.");
-        return;
-      }
 
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
-      });
+        {mode === "signup" && (
+          <label className="flex items-start gap-3 text-sm leading-relaxed text-ink-soft">
+            <input
+              type="checkbox"
+              checked={acceptedTerms}
+              onChange={(event) => setAcceptedTerms(event.target.checked)}
+              className="mt-1"
+            />
+            <span>
+              I agree to the{" "}
+              <a href="/terms" target="_blank" className="underline">
+                Terms of Service
+              </a>{" "}
+              and acknowledge the{" "}
+              <a href="/privacy" target="_blank" className="underline">
+                Privacy Policy
+              </a>.
+            </span>
+          </label>
+        )}
 
-      if (error) {
-        setMessage(error.message);
-      } else {
-        setMessage("Password reset link sent. Please check your email.");
-      }
-    }}
-    className="text-left text-sm underline text-ink-soft"
-  >
-    Forgot your password?
-  </button>
-)}
+        {mode === "login" && (
+          <button
+            type="button"
+            onClick={async () => {
+              if (!email) {
+                setMessage("Please enter your email address first.");
+                return;
+              }
+
+              const { error } =
+                await supabase.auth.resetPasswordForEmail(email, {
+                  redirectTo: `${window.location.origin}/reset-password`,
+                });
+
+              if (error) {
+                setMessage(error.message);
+              } else {
+                setMessage(
+                  "Password reset link sent. Please check your email."
+                );
+              }
+            }}
+            className="text-left text-sm underline text-ink-soft"
+          >
+            Forgot your password?
+          </button>
+        )}
+
         <button
           type="submit"
           disabled={loading}
