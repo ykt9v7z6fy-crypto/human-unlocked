@@ -16,6 +16,7 @@ export function Header() {
   const pathname = usePathname();
   const [openPath, setOpenPath] = useState<string | null>(null);
   const open = openPath === pathname;
+  console.log("MENU DEBUG:", { openPath, pathname, open });
 const router = useRouter();
 const [user, setUser] = useState<any>(null);
 const [spaceMenuOpen, setSpaceMenuOpen] = useState(false);
@@ -162,7 +163,7 @@ async function handleSignOut() {
       {open ? (
         <div
           id="mobile-navigation"
-          className="fixed inset-0 top-16 z-40 overflow-y-auto bg-cream sm:top-20 lg:hidden"
+          className="absolute left-0 right-0 top-full z-[60] max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-line bg-cream lg:hidden"
         >
           <nav
             className="mx-auto flex min-h-full w-full max-w-[1400px] flex-col px-5 py-8 sm:px-8"
