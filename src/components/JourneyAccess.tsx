@@ -8,6 +8,7 @@ import JourneyProgram from "@/components/JourneyProgram";
 export default function JourneyAccess() {
   const [loading, setLoading] = useState(true);
   const [hasAccess, setHasAccess] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -21,6 +22,8 @@ export default function JourneyAccess() {
           setMessage("Please sign in to access your Journey.");
           return;
         }
+
+        setIsLoggedIn(true);
 
         const response = await fetch("/api/access", {
           headers: {
@@ -75,19 +78,21 @@ export default function JourneyAccess() {
         {message}
       </p>
 
-      <a
-        href="/login"
-        className="mt-8 inline-block border border-ink px-8 py-4 text-xs uppercase tracking-wider transition hover:bg-ink hover:text-cream"
-      >
-        Sign in
-      </a>
+      {!isLoggedIn && (
+        <a
+          href="/login"
+          className="mt-8 inline-block border border-ink px-8 py-4 text-xs uppercase tracking-wider transition hover:bg-ink hover:text-cream"
+        >
+          Sign in
+        </a>
+      )}
 
-    <a
-  href="/journey#pricing"
-  className="ml-4 inline-block border border-line px-8 py-4 text-xs uppercase tracking-wider"
->
-  Explore plans
-</a>
+      <a
+        href="/journey#pricing"
+        className="ml-4 inline-block border border-line px-8 py-4 text-xs uppercase tracking-wider"
+      >
+        Explore plans
+      </a>
     </div>
   );
 }

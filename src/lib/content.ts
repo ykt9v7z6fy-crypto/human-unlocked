@@ -6,6 +6,7 @@ export const primaryNav = [
   { href: "/wealth", label: "Wealth" },
   { href: "/potential", label: "Potential" },
   { href: "/blueprint", label: "Blueprint" },
+  { href: "/journey", label: "Journey" },
   { href: "/journal", label: "Journal" },
   { href: "/progress", label: "Progress" },
   { href: "/premium", label: "Premium" },
